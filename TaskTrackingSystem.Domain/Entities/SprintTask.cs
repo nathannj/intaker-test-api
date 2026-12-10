@@ -9,6 +9,9 @@ public class SprintTask : BaseEntity
     public string? Description { get; set; }
     public SprintTaskStatus Status { get; set; } = SprintTaskStatus.ToDo;
 
+    /// <summary>Story point estimate (1-100). Null means not yet estimated.</summary>
+    public int? StoryPoints { get; set; }
+
     public Guid? AssigneeId { get; set; }
     public User? Assignee { get; set; }
 

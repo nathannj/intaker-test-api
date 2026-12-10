@@ -42,6 +42,7 @@ public class CreateTaskCommandHandler : IRequestHandler<CreateTaskCommand, TaskD
             Title = request.Title,
             Description = request.Description,
             Status = SprintTaskStatus.ToDo,
+            StoryPoints = request.StoryPoints,
             AssigneeId = request.AssigneeId,
             SprintId = request.SprintId,
             CreatedByUserId = _currentUserService.UserId
@@ -53,7 +54,7 @@ public class CreateTaskCommandHandler : IRequestHandler<CreateTaskCommand, TaskD
         await _cacheService.RemoveAsync(CacheKeys.SprintsByTeam(sprint.TeamId), cancellationToken);
 
         return new TaskDto(
-            task.Id, task.Title, task.Description, task.Status.ToString(),
+            task.Id, task.Title, task.Description, task.Status.ToString(), task.StoryPoints,
             task.AssigneeId, null, task.SprintId, task.CreatedByUserId,
             task.CreatedAtUtc, task.UpdatedAtUtc);
     }

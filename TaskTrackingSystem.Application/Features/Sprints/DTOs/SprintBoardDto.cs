@@ -10,5 +10,6 @@ public record SprintBoardDto(
 public record BoardTaskDto(
     Guid Id,
     string Title,
+    int? StoryPoints,
     Guid? AssigneeId,
     string? AssigneeName);

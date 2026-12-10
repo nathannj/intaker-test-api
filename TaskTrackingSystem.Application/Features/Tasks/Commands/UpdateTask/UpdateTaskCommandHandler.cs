@@ -24,12 +24,13 @@ public class UpdateTaskCommandHandler : IRequestHandler<UpdateTaskCommand, TaskD
         task.Title = request.Title;
         task.Description = request.Description;
         task.AssigneeId = request.AssigneeId;
+        task.StoryPoints = request.StoryPoints;
 
         _taskRepository.Update(task);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return new TaskDto(
-            task.Id, task.Title, task.Description, task.Status.ToString(),
+            task.Id, task.Title, task.Description, task.Status.ToString(), task.StoryPoints,
             task.AssigneeId, null, task.SprintId, task.CreatedByUserId,
             task.CreatedAtUtc, task.UpdatedAtUtc);
     }

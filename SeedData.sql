@@ -43,7 +43,7 @@
 -- --------------------
 -- Status values: 'ToDo', 'InProgress', 'Done'
 --
--- INSERT INTO [SprintTasks] ([Id], [Title], [Description], [Status], [AssigneeId], [SprintId], [CreatedByUserId], [CreatedAtUtc], [UpdatedAtUtc])
+-- INSERT INTO [SprintTasks] ([Id], [Title], [Description], [Status], [StoryPoints], [AssigneeId], [SprintId], [CreatedByUserId], [CreatedAtUtc], [UpdatedAtUtc])
 -- VALUES
 --     ('<GUID>', '<TaskTitle>', '<Description>' /* or NULL */, 'ToDo', '<AssigneeId_GUID>' /* or NULL */, '<SprintId_GUID>', '<CreatedByUserId_GUID>', GETUTCDATE(), NULL);
 
@@ -79,10 +79,10 @@ VALUES
     (@SprintId, 'Sprint 1 - Foundation', '2025-01-06', '2025-01-17', @TeamId, @Now, NULL);
 
 -- 4. SprintTasks
-INSERT INTO [SprintTasks] ([Id], [Title], [Description], [Status], [AssigneeId], [SprintId], [CreatedByUserId], [CreatedAtUtc], [UpdatedAtUtc])
+INSERT INTO [SprintTasks] ([Id], [Title], [Description], [Status], [StoryPoints], [AssigneeId], [SprintId], [CreatedByUserId], [CreatedAtUtc], [UpdatedAtUtc])
 VALUES
-    (@Task1Id, 'Set up CI/CD pipeline',  'Configure GitHub Actions for build and deploy', 'ToDo',       @MemberUserId, @SprintId, @AdminUserId, @Now, NULL),
-    (@Task2Id, 'Implement user auth API', 'JWT-based authentication endpoints',           'InProgress', @AdminUserId,  @SprintId, @AdminUserId, @Now, NULL);
+    (@Task1Id, 'Set up CI/CD pipeline',  'Configure GitHub Actions for build and deploy', 'ToDo',       5,    @MemberUserId, @SprintId, @AdminUserId, @Now, NULL),
+    (@Task2Id, 'Implement user auth API', 'JWT-based authentication endpoints',           'InProgress', NULL, @AdminUserId,  @SprintId, @AdminUserId, @Now, NULL);
 
 -- ============================================================
 -- VERIFICATION QUERIES

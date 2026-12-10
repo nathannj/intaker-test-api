@@ -186,6 +186,9 @@ namespace TaskTrackingSystem.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int?>("StoryPoints")
+                        .HasColumnType("int");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -202,7 +205,10 @@ namespace TaskTrackingSystem.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("SprintId");
 
-                    b.ToTable("SprintTasks");
+                    b.ToTable("SprintTasks", t =>
+                        {
+                            t.HasCheckConstraint("CK_SprintTasks_StoryPoints", "[StoryPoints] IS NULL OR ([StoryPoints] >= 1 AND [StoryPoints] <= 100)");
+                        });
 
                     b.HasData(
                         new

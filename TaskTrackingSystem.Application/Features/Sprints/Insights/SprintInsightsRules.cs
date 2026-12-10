@@ -24,8 +24,8 @@ public static class SprintInsightsRules
     /// <summary>A finished sprint that delivered less than this share of its planned points under-delivered.</summary>
     public const double MinHealthyCompletionRate = 0.7;
 
-    /// <summary>Tasks created within this long of the sprint start count as planned, not as scope added mid-sprint.</summary>
-    public static readonly TimeSpan PlanningGrace = TimeSpan.FromDays(1);
+    /// <summary>Tasks created within this many days of the sprint's first day count as planned, not as scope added mid-sprint.</summary>
+    public const int PlanningGraceDays = 1;
 
     /// <summary>The trend compares the average of the last N finished sprints with the N before them.</summary>
     public const int TrendWindow = 3;

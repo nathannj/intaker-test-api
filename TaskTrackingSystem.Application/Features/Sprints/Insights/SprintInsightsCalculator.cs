@@ -1,21 +1,21 @@
 using TaskTrackingSystem.Application.Features.Sprints.DTOs;
 using TaskTrackingSystem.Domain.Entities;
-using TaskTrackingSystem.Domain.Enums;
+using TaskTrackingSystem.Domain.ReadModels;
 using static TaskTrackingSystem.Application.Features.Sprints.Insights.SprintInsightsRules;
 
 namespace TaskTrackingSystem.Application.Features.Sprints.Insights;
 
 /// <summary>
-/// Turns a team's sprints (with their tasks) into planning insights. Pure: no I/O and the clock is passed in,
-/// so every rule can be unit tested with fixed dates.
+/// Turns a team's sprints (with per-sprint task totals from the database) into planning insights.
+/// Pure: no I/O and the clock is passed in, so every rule can be unit tested with fixed dates.
 /// </summary>
 public static class SprintInsightsCalculator
 {
-    public static SprintInsightsDto Calculate(Guid teamId, string teamName, IEnumerable<Sprint> sprints, DateTime utcNow)
+    public static SprintInsightsDto Calculate(Guid teamId, string teamName, IEnumerable<SprintTaskTotals> sprints, DateTime utcNow)
     {
         var facts = sprints
-            .OrderBy(s => s.StartDate)
-            .ThenBy(s => s.EndDate)
+            .OrderBy(s => s.Sprint.StartDate)
+            .ThenBy(s => s.Sprint.EndDate)
             .Select(s => SprintFacts.From(s, utcNow))
             .ToList();
 
@@ -181,20 +181,15 @@ public static class SprintInsightsCalculator
 
         public double PointsPerDay => (double)CompletedPoints / DurationDays;
 
-        public static SprintFacts From(Sprint sprint, DateTime utcNow)
+        public static SprintFacts From(SprintTaskTotals totals, DateTime utcNow)
         {
+            var sprint = totals.Sprint;
             var phase = sprint.HasEndedAt(utcNow) ? SprintPhase.Closed
                 : sprint.IsActiveAt(utcNow) ? SprintPhase.Active
                 : SprintPhase.Upcoming;
 
-            var end = sprint.GetEndExclusiveUtc();
-            var tasks = sprint.Tasks;
-            var done = tasks.Where(t => t.Status == SprintTaskStatus.Done).ToList();
-
-            // A task with no completion time predates tracking; give it the benefit of the doubt.
-            bool FinishedInTime(SprintTask t) => phase != SprintPhase.Closed || t.CompletedAtUtc is null || t.CompletedAtUtc < end;
-
-            var planningCutoff = sprint.StartDate.Date + PlanningGrace;
+            // Lateness only exists once a sprint is over; until then everything in Done counts.
+            var completed = phase == SprintPhase.Closed ? totals.DoneByEndPoints : totals.DonePoints;
 
             double? elapsed = phase == SprintPhase.Active
                 ? Math.Clamp((utcNow - sprint.StartDate.Date).TotalDays / sprint.GetDurationDays(), 0, 1)
@@ -204,15 +199,13 @@ public static class SprintInsightsCalculator
                 sprint,
                 phase,
                 sprint.GetDurationDays(),
-                tasks.Count,
-                tasks.Count(t => t.StoryPoints is null),
-                tasks.Sum(Points),
-                done.Where(FinishedInTime).Sum(Points),
-                done.Where(t => !FinishedInTime(t)).Sum(Points),
-                tasks.Where(t => t.CreatedAtUtc >= planningCutoff).Sum(Points),
+                totals.TaskCount,
+                totals.UnestimatedTaskCount,
+                totals.PlannedPoints,
+                completed,
+                totals.DonePoints - completed,
+                totals.ScopeAddedPoints,
                 elapsed);
         }
-
-        private static int Points(SprintTask t) => t.StoryPoints ?? 0;
     }
 }

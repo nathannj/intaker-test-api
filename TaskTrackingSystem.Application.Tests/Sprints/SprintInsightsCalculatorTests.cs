@@ -1,10 +1,14 @@
 using TaskTrackingSystem.Application.Features.Sprints.DTOs;
 using TaskTrackingSystem.Application.Features.Sprints.Insights;
 using TaskTrackingSystem.Domain.Entities;
-using TaskTrackingSystem.Domain.Enums;
+using TaskTrackingSystem.Domain.ReadModels;
 
 namespace TaskTrackingSystem.Application.Tests.Sprints;
 
+/// <summary>
+/// The calculator works from per-sprint totals; which tasks count as on time or as scope added is decided by the
+/// database query (SprintRepository.GetTaskTotalsByTeamIdAsync) and checked against the running API.
+/// </summary>
 public class SprintInsightsCalculatorTests
 {
     private static readonly DateTime Now = new(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc);
@@ -13,42 +17,21 @@ public class SprintInsightsCalculatorTests
     // ---- Builders ----
 
     /// <summary>A sprint from <paramref name="start"/> to <paramref name="end"/> inclusive (dates only, as the UI sends them).</summary>
-    private static Sprint Sprint(string name, DateTime start, DateTime end, params SprintTask[] tasks)
-    {
-        var sprint = new Sprint { Id = Guid.NewGuid(), Name = name, StartDate = start, EndDate = end, TeamId = TeamId };
-        foreach (var task in tasks)
-        {
-            task.SprintId = sprint.Id;
-            task.CreatedAtUtc = task.CreatedAtUtc == default ? start : task.CreatedAtUtc;
-            sprint.Tasks.Add(task);
-        }
-        return sprint;
-    }
+    private static SprintTaskTotals Sprint(
+        string name, DateTime start, DateTime end,
+        int planned, int done = 0, int? doneByEnd = null, int scopeAdded = 0, int tasks = 1, int unestimated = 0) =>
+        new(
+            new Sprint { Id = Guid.NewGuid(), Name = name, StartDate = start, EndDate = end, TeamId = TeamId },
+            tasks, unestimated, planned, done, doneByEnd ?? done, scopeAdded);
 
-    private static SprintTask Task(int? points, SprintTaskStatus status = SprintTaskStatus.ToDo, DateTime? completedAt = null, DateTime? createdAt = null) =>
-        new()
-        {
-            Id = Guid.NewGuid(),
-            Title = "Task",
-            StoryPoints = points,
-            Status = status,
-            CompletedAtUtc = completedAt,
-            CreatedAtUtc = createdAt ?? default,
-        };
-
-    private static SprintTask Done(int points, DateTime completedAt) => Task(points, SprintTaskStatus.Done, completedAt);
-
-    /// <summary>A finished 10-day sprint ending <paramref name="weeksAgo"/> weeks before <see cref="Now"/>, with the given points planned and done.</summary>
-    private static Sprint ClosedSprint(string name, int weeksAgo, int planned, int completed)
+    /// <summary>A finished 10-day sprint ending <paramref name="weeksAgo"/> weeks before <see cref="Now"/>.</summary>
+    private static SprintTaskTotals ClosedSprint(string name, int weeksAgo, int planned, int completed)
     {
         var end = Now.Date.AddDays(-7 * weeksAgo);
-        var start = end.AddDays(-9);
-        var tasks = new List<SprintTask> { Done(completed, end) };
-        if (planned > completed) tasks.Add(Task(planned - completed, SprintTaskStatus.InProgress));
-        return Sprint(name, start, end, tasks.ToArray());
+        return Sprint(name, end.AddDays(-9), end, planned, completed);
     }
 
-    private static SprintInsightsDto Calculate(params Sprint[] sprints) =>
+    private static SprintInsightsDto Calculate(params SprintTaskTotals[] sprints) =>
         SprintInsightsCalculator.Calculate(TeamId, "Team", sprints, Now);
 
     private static SprintInsightDto Row(SprintInsightsDto result, string name) => result.Sprints.Single(s => s.Name == name);
@@ -58,48 +41,60 @@ public class SprintInsightsCalculatorTests
     [Fact]
     public void Closed_sprint_counts_only_work_finished_by_the_end_date()
     {
-        var start = new DateTime(2026, 5, 1);
-        var end = new DateTime(2026, 5, 14);
-        var sprint = Sprint("S1", start, end,
-            Done(5, end.AddHours(18)),          // last day still counts: the end date is inclusive
-            Done(3, end.AddDays(2)),            // finished after the sprint
-            Task(8, SprintTaskStatus.InProgress));
+        var sprint = Sprint("S1", new DateTime(2026, 5, 1), new DateTime(2026, 5, 14), planned: 16, done: 8, doneByEnd: 5);
 
         var row = Row(Calculate(sprint), "S1");
 
         Assert.Equal("Closed", row.Phase);
         Assert.Equal(14, row.DurationDays);
-        Assert.Equal(16, row.PlannedPoints);
         Assert.Equal(5, row.CompletedPoints);
         Assert.Equal(3, row.CompletedLatePoints);
         Assert.Equal(0.313, row.CompletionRate);
     }
 
     [Fact]
-    public void Tasks_added_after_the_first_day_count_as_scope_added()
+    public void Active_sprint_counts_everything_done_so_far()
     {
-        var start = new DateTime(2026, 5, 1);
-        var sprint = Sprint("S1", start, start.AddDays(13),
-            Task(5, createdAt: start.AddHours(20)),  // planning on day one
-            Task(8, createdAt: start.AddDays(3)));   // added mid-sprint
+        // Lateness only exists once a sprint has ended.
+        var sprint = Sprint("Now", Now.Date.AddDays(-3), Now.Date.AddDays(10), planned: 20, done: 8, doneByEnd: 0);
+
+        var row = Row(Calculate(sprint), "Now");
+
+        Assert.Equal(8, row.CompletedPoints);
+        Assert.Equal(0, row.CompletedLatePoints);
+    }
+
+    [Fact]
+    public void Task_and_scope_totals_are_passed_through()
+    {
+        var sprint = Sprint("S1", Now.Date.AddDays(2), Now.Date.AddDays(15), planned: 13, scopeAdded: 8, tasks: 4, unestimated: 1);
 
         var row = Row(Calculate(sprint), "S1");
 
-        Assert.Equal(13, row.PlannedPoints);
+        Assert.Equal(4, row.TaskCount);
+        Assert.Equal(1, row.UnestimatedTaskCount);
         Assert.Equal(8, row.ScopeAddedPoints);
     }
 
     [Fact]
-    public void Unestimated_tasks_are_counted_but_add_no_points()
+    public void Sprint_with_nothing_estimated_has_no_verdict()
     {
-        var sprint = Sprint("S1", Now.Date.AddDays(2), Now.Date.AddDays(15), Task(null), Task(null));
+        var sprint = Sprint("S1", Now.Date.AddDays(2), Now.Date.AddDays(15), planned: 0, tasks: 2, unestimated: 2);
 
         var row = Row(Calculate(sprint), "S1");
 
-        Assert.Equal(2, row.UnestimatedTaskCount);
-        Assert.Equal(0, row.PlannedPoints);
         Assert.Null(row.CompletionRate);
         Assert.Equal("NotEnoughData", row.Health);
+    }
+
+    [Fact]
+    public void Sprints_are_returned_oldest_first()
+    {
+        var result = Calculate(
+            ClosedSprint("Newer", 2, planned: 10, completed: 10),
+            ClosedSprint("Older", 6, planned: 10, completed: 10));
+
+        Assert.Equal(new[] { "Older", "Newer" }, result.Sprints.Select(s => s.Name));
     }
 
     // ---- Capacity baseline ----
@@ -129,9 +124,24 @@ public class SprintInsightsCalculatorTests
     }
 
     [Fact]
+    public void Baseline_uses_only_the_most_recent_five_finished_sprints()
+    {
+        var result = Calculate(
+            ClosedSprint("Ancient", 14, planned: 100, completed: 100),
+            ClosedSprint("S1", 10, planned: 20, completed: 20),
+            ClosedSprint("S2", 8, planned: 20, completed: 20),
+            ClosedSprint("S3", 6, planned: 20, completed: 20),
+            ClosedSprint("S4", 4, planned: 20, completed: 20),
+            ClosedSprint("S5", 2, planned: 20, completed: 20));
+
+        Assert.Equal(5, result.Baseline!.SprintsConsidered);
+        Assert.Equal(2, result.Baseline.MaxPointsPerDay);
+    }
+
+    [Fact]
     public void Sprints_without_estimates_do_not_drag_the_baseline_to_zero()
     {
-        var unestimated = Sprint("Old", Now.Date.AddDays(-60), Now.Date.AddDays(-51), Task(null, SprintTaskStatus.Done, Now.Date.AddDays(-52)));
+        var unestimated = Sprint("Old", Now.Date.AddDays(-60), Now.Date.AddDays(-51), planned: 0, tasks: 3, unestimated: 3);
 
         var result = Calculate(
             unestimated,
@@ -160,7 +170,7 @@ public class SprintInsightsCalculatorTests
     [Fact]
     public void Upcoming_sprint_planned_well_above_typical_capacity_is_overcommitted()
     {
-        var upcoming = Sprint("Next", Now.Date.AddDays(3), Now.Date.AddDays(12), Task(30)); // 10 days, typical 20
+        var upcoming = Sprint("Next", Now.Date.AddDays(3), Now.Date.AddDays(12), planned: 30); // 10 days, typical 20
 
         var result = Calculate(
             ClosedSprint("S1", 4, planned: 20, completed: 20),
@@ -175,9 +185,22 @@ public class SprintInsightsCalculatorTests
     }
 
     [Fact]
+    public void Large_overruns_are_described_as_a_multiple()
+    {
+        var upcoming = Sprint("Next", Now.Date.AddDays(3), Now.Date.AddDays(12), planned: 60);
+
+        var result = Calculate(
+            ClosedSprint("S1", 4, planned: 20, completed: 20),
+            ClosedSprint("S2", 2, planned: 20, completed: 20),
+            upcoming);
+
+        Assert.Contains("3x the team's typical ~20", Row(result, "Next").HealthReason);
+    }
+
+    [Fact]
     public void Upcoming_sprint_within_capacity_is_healthy()
     {
-        var upcoming = Sprint("Next", Now.Date.AddDays(3), Now.Date.AddDays(12), Task(22));
+        var upcoming = Sprint("Next", Now.Date.AddDays(3), Now.Date.AddDays(12), planned: 22);
 
         var result = Calculate(
             ClosedSprint("S1", 4, planned: 20, completed: 20),
@@ -190,7 +213,7 @@ public class SprintInsightsCalculatorTests
     [Fact]
     public void Upcoming_sprint_without_history_says_so_rather_than_guessing()
     {
-        var upcoming = Sprint("Next", Now.Date.AddDays(3), Now.Date.AddDays(12), Task(50));
+        var upcoming = Sprint("Next", Now.Date.AddDays(3), Now.Date.AddDays(12), planned: 50);
 
         var row = Row(Calculate(upcoming), "Next");
 
@@ -201,9 +224,8 @@ public class SprintInsightsCalculatorTests
     [Fact]
     public void Active_sprint_far_behind_the_clock_is_at_risk()
     {
-        // 10-day sprint, 6 days in (60% of time), 2 of 20 points done (10%).
-        var active = Sprint("Now", Now.Date.AddDays(-6), Now.Date.AddDays(3),
-            Done(2, Now.AddDays(-1)), Task(18, SprintTaskStatus.InProgress));
+        // 10-day sprint, 6.5 days in (65% of time), 2 of 20 points done (10%).
+        var active = Sprint("Now", Now.Date.AddDays(-6), Now.Date.AddDays(3), planned: 20, done: 2);
 
         var row = Row(Calculate(active), "Now");
 
@@ -215,8 +237,7 @@ public class SprintInsightsCalculatorTests
     [Fact]
     public void Active_sprint_keeping_pace_is_healthy()
     {
-        var active = Sprint("Now", Now.Date.AddDays(-6), Now.Date.AddDays(3),
-            Done(10, Now.AddDays(-1)), Task(10, SprintTaskStatus.InProgress));
+        var active = Sprint("Now", Now.Date.AddDays(-6), Now.Date.AddDays(3), planned: 20, done: 10);
 
         Assert.Equal("Healthy", Row(Calculate(active), "Now").Health);
     }
@@ -224,7 +245,7 @@ public class SprintInsightsCalculatorTests
     [Fact]
     public void Sprint_is_still_active_on_its_last_day()
     {
-        var active = Sprint("Now", Now.Date.AddDays(-9), Now.Date, Task(5));
+        var active = Sprint("Now", Now.Date.AddDays(-9), Now.Date, planned: 5);
 
         Assert.Equal("Active", Row(Calculate(active), "Now").Phase);
     }

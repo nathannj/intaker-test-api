@@ -9,8 +9,9 @@ using TaskTrackingSystem.Domain.Repositories;
 namespace TaskTrackingSystem.Application.Features.Sprints.Queries.GetSprintInsights;
 
 /// <summary>
-/// Loads a team's sprints with their tasks and hands them to <see cref="SprintInsightsCalculator"/>.
-/// Not cached: it depends on the current time and on every task move, and is cheap at one team's scale.
+/// Loads a team's sprints with per-sprint task totals (aggregated in the database, so cost grows with the number
+/// of sprints, not tasks) and hands them to <see cref="SprintInsightsCalculator"/>.
+/// Not cached: it depends on the current time and on every task move, and is one small query per team.
 /// </summary>
 public class GetSprintInsightsQueryHandler : IRequestHandler<GetSprintInsightsQuery, SprintInsightsDto>
 {
@@ -38,7 +39,8 @@ public class GetSprintInsightsQueryHandler : IRequestHandler<GetSprintInsightsQu
         var team = await _teamRepository.GetByIdAsync(teamId, cancellationToken)
             ?? throw new NotFoundException(nameof(Team), teamId);
 
-        var sprints = await _sprintRepository.GetByTeamIdAsync(teamId, cancellationToken);
+        var sprints = await _sprintRepository.GetTaskTotalsByTeamIdAsync(
+            teamId, SprintInsightsRules.PlanningGraceDays, cancellationToken);
 
         return SprintInsightsCalculator.Calculate(team.Id, team.Name, sprints, _timeProvider.GetUtcNow().UtcDateTime);
     }

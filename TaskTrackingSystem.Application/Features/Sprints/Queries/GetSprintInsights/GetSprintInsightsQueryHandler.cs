@@ -8,11 +8,6 @@ using TaskTrackingSystem.Domain.Repositories;
 
 namespace TaskTrackingSystem.Application.Features.Sprints.Queries.GetSprintInsights;
 
-/// <summary>
-/// Loads a team's sprints with per-sprint task totals (aggregated in the database, so cost grows with the number
-/// of sprints, not tasks) and hands them to <see cref="SprintInsightsCalculator"/>.
-/// Not cached: it depends on the current time and on every task move, and is one small query per team.
-/// </summary>
 public class GetSprintInsightsQueryHandler : IRequestHandler<GetSprintInsightsQuery, SprintInsightsDto>
 {
     private readonly ISprintRepository _sprintRepository;

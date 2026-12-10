@@ -47,10 +47,7 @@ public class SprintRepository : Repository<Sprint>, ISprintRepository
             .ThenBy(s => s.EndDate)
             .ToListAsync(cancellationToken);
 
-        // One GROUP BY over the team's tasks: the database returns a row of sums per sprint instead of every task.
-        // The date rules mirror Sprint.GetEndExclusiveUtc (end date inclusive) and the planning grace period.
-        // The explicit join (rather than t.Sprint) keeps it a single GROUP BY; navigations here make EF emit a
-        // correlated subquery per sprint.
+        // Explicit join rather than t.Sprint: with the navigation EF emits a subquery per sprint.
         var totals = await (
                 from t in Context.SprintTasks.AsNoTracking()
                 join s in Context.Sprints.AsNoTracking() on t.SprintId equals s.Id

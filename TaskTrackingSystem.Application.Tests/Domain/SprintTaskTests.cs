@@ -29,7 +29,7 @@ public class SprintTaskTests
     }
 
     [Fact]
-    public void Dropping_a_done_task_back_into_done_keeps_the_original_completion_time()
+    public void Moving_to_the_same_status_keeps_the_completion_time()
     {
         var completed = Now.AddDays(-3);
         var task = new SprintTask { Status = SprintTaskStatus.Done, CompletedAtUtc = completed };

@@ -17,7 +17,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        // Clock (injected so time-based rules such as sprint insights can be unit tested)
+        // Clock
         services.AddSingleton(TimeProvider.System);
 
         // EF Core + SQL Server

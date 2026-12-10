@@ -24,7 +24,6 @@ public class UpdateTaskCommandHandler : IRequestHandler<UpdateTaskCommand, TaskD
         task.Title = request.Title;
         task.Description = request.Description;
         task.AssigneeId = request.AssigneeId;
-        task.StoryPoints = request.StoryPoints;
 
         _taskRepository.Update(task);
         await _unitOfWork.SaveChangesAsync(cancellationToken);

@@ -5,10 +5,6 @@ using static TaskTrackingSystem.Application.Features.Sprints.Insights.SprintInsi
 
 namespace TaskTrackingSystem.Application.Features.Sprints.Insights;
 
-/// <summary>
-/// Turns a team's sprints (with per-sprint task totals from the database) into planning insights.
-/// Pure: no I/O and the clock is passed in, so every rule can be unit tested with fixed dates.
-/// </summary>
 public static class SprintInsightsCalculator
 {
     public static SprintInsightsDto Calculate(Guid teamId, string teamName, IEnumerable<SprintTaskTotals> sprints, DateTime utcNow)
@@ -32,10 +28,6 @@ public static class SprintInsightsCalculator
         return new SprintInsightsDto(teamId, teamName, Baseline(history), Trend(history), rows, utcNow);
     }
 
-    /// <summary>
-    /// The baseline as it was when <paramref name="sprint"/> started: only sprints that had already ended count,
-    /// so a past sprint is judged by what the team knew at the time, not with hindsight.
-    /// </summary>
     private static CapacityBaselineDto? BaselineBefore(IReadOnlyList<SprintFacts> history, Sprint sprint) =>
         Baseline(history.Where(h => h.Sprint.Id != sprint.Id && h.Sprint.EndDate.Date <= sprint.StartDate.Date));
 
@@ -148,13 +140,11 @@ public static class SprintInsightsCalculator
         }
     }
 
-    /// <summary>"50% above" reads well; "1000% above" does not, so large overruns become "11x".</summary>
     private static string DescribeExcess(double ratio) =>
         ratio >= 2 ? $"{Round(ratio, 1)}x" : $"{Percent(ratio - 1)}% above";
 
     private static int Percent(double ratio) => (int)Round(ratio * 100);
 
-    /// <summary>Rounds halves away from zero (0.3125 -> 0.313), which is what people expect when reading percentages.</summary>
     private static double Round(double value, int digits = 0) => Math.Round(value, digits, MidpointRounding.AwayFromZero);
 
     private static double Median(IReadOnlyList<double> values)
@@ -164,7 +154,6 @@ public static class SprintInsightsCalculator
         return sorted.Count % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
     }
 
-    /// <summary>The raw numbers for one sprint, before any judgement is applied.</summary>
     private sealed record SprintFacts(
         Sprint Sprint,
         SprintPhase Phase,

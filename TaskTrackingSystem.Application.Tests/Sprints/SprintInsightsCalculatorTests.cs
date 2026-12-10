@@ -5,10 +5,6 @@ using TaskTrackingSystem.Domain.ReadModels;
 
 namespace TaskTrackingSystem.Application.Tests.Sprints;
 
-/// <summary>
-/// The calculator works from per-sprint totals; which tasks count as on time or as scope added is decided by the
-/// database query (SprintRepository.GetTaskTotalsByTeamIdAsync) and checked against the running API.
-/// </summary>
 public class SprintInsightsCalculatorTests
 {
     private static readonly DateTime Now = new(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc);
@@ -16,7 +12,6 @@ public class SprintInsightsCalculatorTests
 
     // ---- Builders ----
 
-    /// <summary>A sprint from <paramref name="start"/> to <paramref name="end"/> inclusive (dates only, as the UI sends them).</summary>
     private static SprintTaskTotals Sprint(
         string name, DateTime start, DateTime end,
         int planned, int done = 0, int? doneByEnd = null, int scopeAdded = 0, int tasks = 1, int unestimated = 0) =>
@@ -24,7 +19,6 @@ public class SprintInsightsCalculatorTests
             new Sprint { Id = Guid.NewGuid(), Name = name, StartDate = start, EndDate = end, TeamId = TeamId },
             tasks, unestimated, planned, done, doneByEnd ?? done, scopeAdded);
 
-    /// <summary>A finished 10-day sprint ending <paramref name="weeksAgo"/> weeks before <see cref="Now"/>.</summary>
     private static SprintTaskTotals ClosedSprint(string name, int weeksAgo, int planned, int completed)
     {
         var end = Now.Date.AddDays(-7 * weeksAgo);

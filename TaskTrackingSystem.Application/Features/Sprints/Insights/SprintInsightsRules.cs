@@ -1,36 +1,25 @@
 namespace TaskTrackingSystem.Application.Features.Sprints.Insights;
 
-/// <summary>
-/// Thresholds behind sprint health and capacity. Kept in one place so they are easy to find, explain and tune;
-/// making them configurable per team is deliberately out of scope for now.
-/// </summary>
 public static class SprintInsightsRules
 {
-    /// <summary>How many of the most recent finished sprints the capacity baseline looks at.</summary>
+    // Capacity: median points per day over the last N finished sprints; needs at least MinSprintsForBaseline.
     public const int BaselineWindow = 5;
-
-    /// <summary>Fewer finished sprints than this and we say "not enough history" rather than guess.</summary>
     public const int MinSprintsForBaseline = 2;
 
-    /// <summary>Planned more than this multiple of the typical capacity counts as overcommitted.</summary>
+    // Planned above this multiple of typical capacity = overcommitted.
     public const double OvercommitRatio = 1.2;
 
-    /// <summary>
-    /// An active sprint is at risk when the share of time used is ahead of the share of points done by more than this.
-    /// Generous on purpose: work in progress means "done" always lags time a little.
-    /// </summary>
+    // Active sprint is at risk when time used is this far ahead of points done (0.25 = 25 points of percentage).
     public const double AtRiskLag = 0.25;
 
-    /// <summary>A finished sprint that delivered less than this share of its planned points under-delivered.</summary>
+    // Finished sprint delivering less than this share of its plan = under-delivered.
     public const double MinHealthyCompletionRate = 0.7;
 
-    /// <summary>Tasks created within this many days of the sprint's first day count as planned, not as scope added mid-sprint.</summary>
+    // Tasks created this many days after the sprint starts count as scope added mid-sprint.
     public const int PlanningGraceDays = 1;
 
-    /// <summary>The trend compares the average of the last N finished sprints with the N before them.</summary>
+    // Trend: last N finished sprints vs the N before; smaller changes in completion rate are "stable".
     public const int TrendWindow = 3;
-
-    /// <summary>Change in completion rate (in absolute terms, 0.1 = 10 percentage points) needed to call a trend.</summary>
     public const double TrendThreshold = 0.1;
 }
 

@@ -104,12 +104,10 @@ public class TasksController : ControllerBase
     ///     {
     ///         "title": "Implement login page (updated)",
     ///         "description": "Include forgot password link",
-    ///         "assigneeId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-    ///         "storyPoints": 8
+    ///         "assigneeId": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
     ///     }
     ///
-    /// This is a full replace: omitting `storyPoints` (or sending null) clears the estimate.
-    /// To change only the estimate, use `PATCH /api/tasks/{id}/story-points`.
+    /// Story points are not changed here; use `PATCH /api/tasks/{id}/story-points`.
     /// </remarks>
     /// <param name="id">The unique identifier of the task to update.</param>
     /// <param name="request">Updated task details.</param>
@@ -126,7 +124,7 @@ public class TasksController : ControllerBase
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(Guid id, UpdateTaskRequest request, CancellationToken cancellationToken)
     {
-        var command = new UpdateTaskCommand(id, request.Title, request.Description, request.AssigneeId, request.StoryPoints);
+        var command = new UpdateTaskCommand(id, request.Title, request.Description, request.AssigneeId);
         var result = await _sender.Send(command, cancellationToken);
         return Ok(result);
     }
@@ -230,8 +228,7 @@ public class TasksController : ControllerBase
 /// <param name="Title">The updated task title.</param>
 /// <param name="Description">The updated task description (optional).</param>
 /// <param name="AssigneeId">The user ID to assign the task to (optional, null to unassign).</param>
-/// <param name="StoryPoints">Story point estimate, 1-100 (optional, null for unestimated).</param>
-public record UpdateTaskRequest(string Title, string? Description, Guid? AssigneeId, int? StoryPoints = null);
+public record UpdateTaskRequest(string Title, string? Description, Guid? AssigneeId);
 
 /// <summary>
 /// Request body for updating a task's status (board column).

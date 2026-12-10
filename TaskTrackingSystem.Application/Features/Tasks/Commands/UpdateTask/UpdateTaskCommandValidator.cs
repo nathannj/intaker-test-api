@@ -14,10 +14,5 @@ public class UpdateTaskCommandValidator : AbstractValidator<UpdateTaskCommand>
 
         RuleFor(x => x.Description)
             .MaximumLength(2000);
-
-        RuleFor(x => x.StoryPoints)
-            .InclusiveBetween(1, 100)
-            .When(x => x.StoryPoints.HasValue)
-            .WithMessage("Story points must be a whole number between 1 and 100.");
     }
 }

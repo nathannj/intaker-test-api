@@ -117,13 +117,6 @@ public class Program
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             db.Database.Migrate();
-
-            // Demo-only data (estimates, sprint history). Kept out of migrations so they stay production-safe.
-            if (app.Environment.IsDevelopment())
-            {
-                var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
-                DevelopmentDataSeeder.SeedAsync(db, logger).GetAwaiter().GetResult();
-            }
         }
 
         app.Run();

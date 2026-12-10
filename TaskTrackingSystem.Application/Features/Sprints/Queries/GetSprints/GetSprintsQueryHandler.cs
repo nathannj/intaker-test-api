@@ -49,7 +49,7 @@ public class GetSprintsQueryHandler : IRequestHandler<GetSprintsQuery, IReadOnly
                     s.Name,
                     s.StartDate,
                     s.EndDate,
-                    IsActive: s.StartDate <= now && s.EndDate >= now,
+                    IsActive: s.IsActiveAt(now),
                     TaskCount: s.Tasks?.Count ?? 0,
                     TeamId: s.TeamId,
                     TeamName: s.Team.Name))
@@ -67,7 +67,7 @@ public class GetSprintsQueryHandler : IRequestHandler<GetSprintsQuery, IReadOnly
                 s.Name,
                 s.StartDate,
                 s.EndDate,
-                IsActive: s.StartDate <= nowUtc && s.EndDate >= nowUtc,
+                IsActive: s.IsActiveAt(nowUtc),
                 TaskCount: s.Tasks?.Count ?? 0,
                 TeamId: s.TeamId,
                 TeamName: s.Team.Name))

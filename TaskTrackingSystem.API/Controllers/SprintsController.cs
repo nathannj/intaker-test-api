@@ -6,6 +6,7 @@ using TaskTrackingSystem.Application.Features.Sprints.Commands.CreateSprint;
 using TaskTrackingSystem.Application.Features.Sprints.Commands.UpdateSprint;
 using TaskTrackingSystem.Application.Features.Sprints.DTOs;
 using TaskTrackingSystem.Application.Features.Sprints.Queries.GetSprintBoard;
+using TaskTrackingSystem.Application.Features.Sprints.Queries.GetSprintInsights;
 using TaskTrackingSystem.Application.Features.Sprints.Queries.GetSprints;
 
 namespace TaskTrackingSystem.API.Controllers;
@@ -168,6 +169,44 @@ public class SprintsController : ControllerBase
     public async Task<IActionResult> GetBoard(Guid id, CancellationToken cancellationToken)
     {
         var result = await _sender.Send(new GetSprintBoardQuery(id), cancellationToken);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Sprint planning insights for a team: capacity baseline, trend, and health of every sprint.
+    /// </summary>
+    /// <remarks>
+    /// Answers "is this sprint healthy, overcommitted, or are we improving over time?"
+    ///
+    /// - **Capacity baseline**: median story points completed per sprint day over the last 5 finished sprints
+    ///   (at least 2 needed). Multiply by a sprint's length in days for a suggested capacity.
+    /// - **Per sprint**: planned, completed (by the end date), completed late, scope added after day one,
+    ///   and a health verdict with a one-line reason: Healthy, AtRisk, Overcommitted, UnderDelivered or NotEnoughData.
+    /// - **Trend**: share of planned points delivered over the last 3 finished sprints vs the 3 before.
+    ///
+    /// - **Member** users: always their own team; `teamId` may be omitted, and another team's id is forbidden.
+    /// - **Admin** users: `teamId` is **required**.
+    ///
+    ///     GET /api/sprints/insights?teamId=3fa85f64-5717-4562-b3fc-2c963f66afa6
+    /// </remarks>
+    /// <param name="teamId">The team to analyse (required for Admins).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <response code="200">Returns the team's sprint insights.</response>
+    /// <response code="400">Validation failed.</response>
+    /// <response code="401">User is not authenticated.</response>
+    /// <response code="403">Member asked for another team's insights.</response>
+    /// <response code="404">Team not found.</response>
+    /// <response code="409">Admin did not provide a teamId, or the member has no team.</response>
+    [HttpGet("insights")]
+    [ProducesResponseType(typeof(SprintInsightsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> GetInsights([FromQuery] Guid? teamId, CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(new GetSprintInsightsQuery(teamId), cancellationToken);
         return Ok(result);
     }
 }

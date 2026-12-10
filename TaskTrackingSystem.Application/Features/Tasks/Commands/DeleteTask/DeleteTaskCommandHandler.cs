@@ -9,20 +9,20 @@ namespace TaskTrackingSystem.Application.Features.Tasks.Commands.DeleteTask;
 public class DeleteTaskCommandHandler : IRequestHandler<DeleteTaskCommand, Unit>
 {
     private readonly ISprintTaskRepository _taskRepository;
-    private readonly ISprintRepository _sprintRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICacheService _cacheService;
+    private readonly ITeamAccessGuard _teamAccess;
 
     public DeleteTaskCommandHandler(
         ISprintTaskRepository taskRepository,
-        ISprintRepository sprintRepository,
         IUnitOfWork unitOfWork,
-        ICacheService cacheService)
+        ICacheService cacheService,
+        ITeamAccessGuard teamAccess)
     {
         _taskRepository = taskRepository;
-        _sprintRepository = sprintRepository;
         _unitOfWork = unitOfWork;
         _cacheService = cacheService;
+        _teamAccess = teamAccess;
     }
 
     public async Task<Unit> Handle(DeleteTaskCommand request, CancellationToken cancellationToken)
@@ -30,15 +30,12 @@ public class DeleteTaskCommandHandler : IRequestHandler<DeleteTaskCommand, Unit>
         var task = await _taskRepository.GetByIdAsync(request.Id, cancellationToken)
             ?? throw new NotFoundException(nameof(Domain.Entities.SprintTask), request.Id);
 
-        var sprintId = task.SprintId;
-
-        var sprint = await _sprintRepository.GetByIdAsync(sprintId, cancellationToken);
+        var teamId = await _teamAccess.EnsureCanAccessTaskAsync(task, cancellationToken);
 
         _taskRepository.Remove(task);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        if (sprint is not null)
-            await _cacheService.RemoveAsync(CacheKeys.SprintsByTeam(sprint.TeamId), cancellationToken);
+        await _cacheService.RemoveAsync(CacheKeys.SprintsByTeam(teamId), cancellationToken);
 
         return Unit.Value;
     }

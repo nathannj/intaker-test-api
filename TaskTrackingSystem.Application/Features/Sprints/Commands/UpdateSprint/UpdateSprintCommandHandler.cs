@@ -12,21 +12,26 @@ public class UpdateSprintCommandHandler : IRequestHandler<UpdateSprintCommand, S
     private readonly ISprintRepository _sprintRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICacheService _cacheService;
+    private readonly ITeamAccessGuard _teamAccess;
 
     public UpdateSprintCommandHandler(
         ISprintRepository sprintRepository,
         IUnitOfWork unitOfWork,
-        ICacheService cacheService)
+        ICacheService cacheService,
+        ITeamAccessGuard teamAccess)
     {
         _sprintRepository = sprintRepository;
         _unitOfWork = unitOfWork;
         _cacheService = cacheService;
+        _teamAccess = teamAccess;
     }
 
     public async Task<SprintDto> Handle(UpdateSprintCommand request, CancellationToken cancellationToken)
     {
         var sprint = await _sprintRepository.GetByIdAsync(request.Id, cancellationToken)
             ?? throw new NotFoundException(nameof(Domain.Entities.Sprint), request.Id);
+
+        await _teamAccess.EnsureCanAccessTeamAsync(sprint.TeamId, nameof(Domain.Entities.Sprint), request.Id, cancellationToken);
 
         sprint.Name = request.Name;
         sprint.StartDate = request.StartDate;

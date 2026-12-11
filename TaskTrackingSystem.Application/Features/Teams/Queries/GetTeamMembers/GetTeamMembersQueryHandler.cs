@@ -11,15 +11,20 @@ public class GetTeamMembersQueryHandler : IRequestHandler<GetTeamMembersQuery, I
 {
     private readonly ITeamRepository _teamRepository;
     private readonly ICacheService _cacheService;
+    private readonly ITeamAccessGuard _teamAccess;
 
-    public GetTeamMembersQueryHandler(ITeamRepository teamRepository, ICacheService cacheService)
+    public GetTeamMembersQueryHandler(ITeamRepository teamRepository, ICacheService cacheService, ITeamAccessGuard teamAccess)
     {
         _teamRepository = teamRepository;
         _cacheService = cacheService;
+        _teamAccess = teamAccess;
     }
 
     public async Task<IReadOnlyList<TeamMemberDto>> Handle(GetTeamMembersQuery request, CancellationToken cancellationToken)
     {
+        // Check access before the cache: a cached list must not bypass it.
+        await _teamAccess.EnsureCanAccessTeamAsync(request.TeamId, nameof(Domain.Entities.Team), request.TeamId, cancellationToken);
+
         var cacheKey = CacheKeys.TeamMembers(request.TeamId);
         var cached = await _cacheService.GetAsync<List<TeamMemberDto>>(cacheKey, cancellationToken);
         if (cached is not null)

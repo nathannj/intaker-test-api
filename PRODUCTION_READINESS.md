@@ -43,6 +43,7 @@ Items are grouped by area and ordered by priority within each group:
 - [ ] **P2: Shorter-lived tokens.** Tokens last 24 hours, with no refresh token and no way to revoke one. The role is baked into the token, so a demoted Admin keeps admin rights until it expires.
 - [ ] **P2: Password policy.** Minimum 8 characters, but no maximum. bcrypt silently ignores everything past 72 bytes.
 - [ ] **P2: Audit team membership changes.** `AddTeamMember` silently moves any user, Admins included, between teams.
+- [ ] **P2: Make team scoping deny-by-default.** The fix above is called explicitly in each handler (ASP.NET Core's resource-based authorization pattern, since an attribute can't see the loaded resource). A new handler that forgets the call is unprotected. Add a backstop: EF Core global query filters by team, or a MediatR behaviour that every request must opt into or out of, checked by a test.
 
 ## 4. Error handling and API behaviour
 

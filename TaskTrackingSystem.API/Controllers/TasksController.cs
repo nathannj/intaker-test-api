@@ -6,6 +6,7 @@ using TaskTrackingSystem.Application.Features.Tasks.Commands.CreateTask;
 using TaskTrackingSystem.Application.Features.Tasks.Commands.DeleteTask;
 using TaskTrackingSystem.Application.Features.Tasks.Commands.UpdateTask;
 using TaskTrackingSystem.Application.Features.Tasks.Commands.UpdateTaskStatus;
+using TaskTrackingSystem.Application.Features.Tasks.Commands.UpdateTaskStoryPoints;
 using TaskTrackingSystem.Application.Features.Tasks.DTOs;
 using TaskTrackingSystem.Application.Features.Tasks.Queries.GetTaskById;
 using TaskTrackingSystem.Domain.Enums;
@@ -43,8 +44,11 @@ public class TasksController : ControllerBase
     ///         "title": "Implement login page",
     ///         "description": "Build the login form with email/password fields",
     ///         "assigneeId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-    ///         "sprintId": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+    ///         "sprintId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    ///         "storyPoints": 5
     ///     }
+    ///
+    /// `storyPoints` is optional: a whole number from 1 to 100, or null/omitted for unestimated.
     ///
     /// </remarks>
     /// <param name="command">Task creation details.</param>
@@ -103,6 +107,7 @@ public class TasksController : ControllerBase
     ///         "assigneeId": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
     ///     }
     ///
+    /// Story points are not changed here; use `PATCH /api/tasks/{id}/story-points`.
     /// </remarks>
     /// <param name="id">The unique identifier of the task to update.</param>
     /// <param name="request">Updated task details.</param>
@@ -163,6 +168,39 @@ public class TasksController : ControllerBase
     }
 
     /// <summary>
+    /// Update only a task's story point estimate (board quick-edit).
+    /// </summary>
+    /// <remarks>
+    /// Sets or clears the estimate without touching any other field.
+    ///
+    /// Sample request:
+    ///
+    ///     PATCH /api/tasks/{id}/story-points
+    ///     {
+    ///         "storyPoints": 5
+    ///     }
+    ///
+    /// Send `"storyPoints": null` to mark the task as unestimated.
+    /// </remarks>
+    /// <param name="id">The unique identifier of the task.</param>
+    /// <param name="request">The new estimate (1-100) or null.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <response code="204">Story points updated successfully.</response>
+    /// <response code="400">Validation failed (value outside 1-100).</response>
+    /// <response code="401">User is not authenticated.</response>
+    /// <response code="404">Task not found.</response>
+    [HttpPatch("{id:guid}/story-points")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateStoryPoints(Guid id, UpdateTaskStoryPointsRequest request, CancellationToken cancellationToken)
+    {
+        await _sender.Send(new UpdateTaskStoryPointsCommand(id, request.StoryPoints), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
     /// Delete a task.
     /// </summary>
     /// <remarks>
@@ -197,3 +235,9 @@ public record UpdateTaskRequest(string Title, string? Description, Guid? Assigne
 /// </summary>
 /// <param name="Status">The new status: ToDo (0), InProgress (1), or Done (2).</param>
 public record UpdateTaskStatusRequest(SprintTaskStatus Status);
+
+/// <summary>
+/// Request body for updating only a task's story points.
+/// </summary>
+/// <param name="StoryPoints">Story point estimate, 1-100, or null for unestimated.</param>
+public record UpdateTaskStoryPointsRequest(int? StoryPoints);

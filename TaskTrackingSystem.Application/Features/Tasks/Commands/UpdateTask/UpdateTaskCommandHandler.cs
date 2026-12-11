@@ -29,7 +29,7 @@ public class UpdateTaskCommandHandler : IRequestHandler<UpdateTaskCommand, TaskD
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return new TaskDto(
-            task.Id, task.Title, task.Description, task.Status.ToString(),
+            task.Id, task.Title, task.Description, task.Status.ToString(), task.StoryPoints,
             task.AssigneeId, null, task.SprintId, task.CreatedByUserId,
             task.CreatedAtUtc, task.UpdatedAtUtc);
     }

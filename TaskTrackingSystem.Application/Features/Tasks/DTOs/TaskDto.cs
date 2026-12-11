@@ -5,6 +5,7 @@ public record TaskDto(
     string Title,
     string? Description,
     string Status,
+    int? StoryPoints,
     Guid? AssigneeId,
     string? AssigneeName,
     Guid SprintId,

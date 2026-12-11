@@ -17,6 +17,9 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
+        // Clock
+        services.AddSingleton(TimeProvider.System);
+
         // EF Core + SQL Server
         services.AddSingleton<AuditableEntityInterceptor>();
         services.AddDbContext<ApplicationDbContext>((sp, options) =>

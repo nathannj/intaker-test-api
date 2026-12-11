@@ -21,6 +21,12 @@ public class SprintTaskConfiguration : IEntityTypeConfiguration<SprintTask>
             .HasConversion<string>()
             .HasMaxLength(20);
 
+        builder.Property(t => t.StoryPoints)
+            .IsRequired(false);
+
+        builder.ToTable(t => t.HasCheckConstraint(
+            "CK_SprintTasks_StoryPoints", "[StoryPoints] IS NULL OR ([StoryPoints] >= 1 AND [StoryPoints] <= 100)"));
+
         builder.HasOne(t => t.Sprint)
             .WithMany(s => s.Tasks)
             .HasForeignKey(t => t.SprintId)

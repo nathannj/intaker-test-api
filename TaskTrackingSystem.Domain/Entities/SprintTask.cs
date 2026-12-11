@@ -9,6 +9,10 @@ public class SprintTask : BaseEntity
     public string? Description { get; set; }
     public SprintTaskStatus Status { get; set; } = SprintTaskStatus.ToDo;
 
+    public int? StoryPoints { get; set; }
+
+    public DateTime? CompletedAtUtc { get; set; }
+
     public Guid? AssigneeId { get; set; }
     public User? Assignee { get; set; }
 
@@ -17,4 +21,13 @@ public class SprintTask : BaseEntity
 
     public Guid CreatedByUserId { get; set; }
     public User CreatedByUser { get; set; } = null!;
+
+    public void ChangeStatus(SprintTaskStatus status, DateTime utcNow)
+    {
+        if (Status == status)
+            return;
+
+        Status = status;
+        CompletedAtUtc = status == SprintTaskStatus.Done ? utcNow : null;
+    }
 }

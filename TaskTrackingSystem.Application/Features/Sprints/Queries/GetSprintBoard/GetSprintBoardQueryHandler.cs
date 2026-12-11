@@ -25,6 +25,7 @@ public class GetSprintBoardQueryHandler : IRequestHandler<GetSprintBoardQuery, S
         BoardTaskDto MapTask(Domain.Entities.SprintTask t) => new(
             t.Id,
             t.Title,
+            t.StoryPoints,
             t.AssigneeId,
             t.Assignee is not null ? $"{t.Assignee.FirstName} {t.Assignee.LastName}" : null);
 

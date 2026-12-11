@@ -11,15 +11,18 @@ public class GetSprintsQueryHandler : IRequestHandler<GetSprintsQuery, IReadOnly
     private readonly ISprintRepository _sprintRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly ICacheService _cacheService;
+    private readonly TimeProvider _timeProvider;
 
     public GetSprintsQueryHandler(
         ISprintRepository sprintRepository,
         ICurrentUserService currentUserService,
-        ICacheService cacheService)
+        ICacheService cacheService,
+        TimeProvider timeProvider)
     {
         _sprintRepository = sprintRepository;
         _currentUserService = currentUserService;
         _cacheService = cacheService;
+        _timeProvider = timeProvider;
     }
 
     public async Task<IReadOnlyList<SprintListDto>> Handle(GetSprintsQuery request, CancellationToken cancellationToken)
@@ -42,14 +45,14 @@ public class GetSprintsQueryHandler : IRequestHandler<GetSprintsQuery, IReadOnly
 
             sprints = await _sprintRepository.GetByTeamIdAsync(teamId, cancellationToken);
 
-            var now = DateTime.UtcNow;
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
             var result = sprints
                 .Select(s => new SprintListDto(
                     s.Id,
                     s.Name,
                     s.StartDate,
                     s.EndDate,
-                    IsActive: s.StartDate <= now && s.EndDate >= now,
+                    IsActive: s.IsActiveAt(now),
                     TaskCount: s.Tasks?.Count ?? 0,
                     TeamId: s.TeamId,
                     TeamName: s.Team.Name))
@@ -60,14 +63,14 @@ public class GetSprintsQueryHandler : IRequestHandler<GetSprintsQuery, IReadOnly
             return result.AsReadOnly();
         }
 
-        var nowUtc = DateTime.UtcNow;
+        var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
         return sprints
             .Select(s => new SprintListDto(
                 s.Id,
                 s.Name,
                 s.StartDate,
                 s.EndDate,
-                IsActive: s.StartDate <= nowUtc && s.EndDate >= nowUtc,
+                IsActive: s.IsActiveAt(nowUtc),
                 TaskCount: s.Tasks?.Count ?? 0,
                 TeamId: s.TeamId,
                 TeamName: s.Team.Name))
